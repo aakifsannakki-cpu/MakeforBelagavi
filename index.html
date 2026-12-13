@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#071522" />
+  <title>Textile Wastewater Treatment — Interactive 3D Plant</title>
+  <style>
+    :root{--bg:#eaf6ff;--panel:rgba(255,255,255,.96);--line:rgba(42,92,125,.24);--muted:#466477;--text:#153247;--accent:#078caa;--gold:#e89a22}
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text)}
+    #scene{position:fixed;inset:0;display:block;outline:none}
+    .topbar{position:fixed;z-index:5;left:18px;right:18px;top:14px;display:flex;align-items:center;justify-content:space-between;gap:14px;pointer-events:none}
+    .brand,.controls{pointer-events:auto;background:rgba(255,255,255,.94);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 10px 35px rgba(0,0,0,.22);border-radius:15px}
+    .brand{padding:11px 16px;max-width:min(560px,62vw)}
+    .eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:800;margin-bottom:4px}
+    .brand h1{font-size:clamp(14px,2vw,19px);line-height:1.15;margin:0;font-weight:750;letter-spacing:-.02em}
+    .brand p{font-size:11px;color:var(--muted);margin:5px 0 0}
+    .controls{display:flex;align-items:center;gap:7px;padding:7px}
+    button{border:1px solid rgba(173,207,225,.18);background:rgba(22,45,63,.92);color:#17384b;border-radius:10px;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.18s ease}
+    button:hover{background:rgba(43,78,99,.98);border-color:rgba(69,215,208,.6)}
+    button.primary{background:#126d70;border-color:#39c7c0;color:white}
+    button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    #info{position:fixed;z-index:4;top:100px;right:18px;width:min(290px,27vw);padding:15px 16px;background:var(--panel);border:1px solid var(--line);border-radius:15px;backdrop-filter:blur(15px);box-shadow:0 12px 32px rgba(0,0,0,.25);pointer-events:none}
+    #info .num{font-size:10px;color:var(--accent);letter-spacing:.16em;font-weight:800;text-transform:uppercase}
+    #info h2{font-size:17px;margin:6px 0 7px;line-height:1.15}
+    #info p{font-size:11px;line-height:1.55;color:#35566a;margin:0 0 9px}
+    #info .tag{display:inline-block;border:1px solid rgba(69,215,208,.3);background:rgba(69,215,208,.09);color:#8de8e1;border-radius:100px;padding:5px 8px;font-size:9px;font-weight:750;letter-spacing:.04em}
+    .bottom{position:fixed;z-index:5;left:18px;right:18px;bottom:15px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+    .hint{align-self:center;background:rgba(255,255,255,.93);border:1px solid var(--line);padding:7px 12px;border-radius:100px;font-size:10px;color:#35566a;backdrop-filter:blur(10px);pointer-events:auto}
+    .stagebar{display:none; /* progression is controlled by the top Next button */ display:flex;gap:7px;overflow-x:auto;padding:2px 1px 7px;scrollbar-width:thin;pointer-events:auto}
+    .stage{flex:1 0 116px;max-width:170px;text-align:left;padding:9px 10px;background:rgba(255,255,255,.95);border-color:var(--line);backdrop-filter:blur(12px)}
+    .stage small{display:block;font-size:9px;color:var(--accent);letter-spacing:.13em;margin-bottom:4px}
+    .stage span{display:block;white-space:normal;font-size:10px;line-height:1.2}
+    .stage.active{border-color:var(--accent);background:rgba(15,75,79,.95);box-shadow:0 0 0 1px rgba(69,215,208,.16)}
+    .legend{position:fixed;z-index:4;left:18px;top:102px;display:flex;gap:8px;flex-wrap:wrap;max-width:40vw;pointer-events:none}
+    .legend span{background:rgba(255,255,255,.93);border:1px solid var(--line);border-radius:100px;padding:6px 9px;color:#35566a;font-size:9px;backdrop-filter:blur(8px)}
+    .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+    #loading{position:fixed;z-index:20;inset:0;display:grid;place-items:center;background:#eaf6ff;color:#dff7fa;text-align:center;padding:24px}
+    #loading .box{max-width:440px;border:1px solid var(--line);border-radius:18px;padding:24px;background:rgba(255,255,255,.96)}
+    #loading strong{display:block;font-size:17px;margin-bottom:8px}
+    #loading span{font-size:12px;color:#a9bdcc;line-height:1.5}
+    .footnote{position:fixed;z-index:3;right:20px;bottom:115px;font-size:9px;color:#c1d0d8;background:rgba(7,21,34,.76);border:1px solid var(--line);border-radius:9px;padding:7px 9px;max-width:285px;line-height:1.4;pointer-events:none}
+    @media(max-width:760px){
+      .topbar{left:9px;right:9px;top:9px;align-items:flex-start}.brand{padding:9px 11px;max-width:57vw}.brand p{display:none}.controls{gap:4px;padding:5px}.controls button{padding:8px 7px;font-size:9px}
+      #info{left:9px;right:9px;top:auto;bottom:112px;width:auto;padding:10px 12px;max-height:112px;overflow:hidden}#info h2{font-size:14px;margin:3px 0 4px}#info p{font-size:10px;line-height:1.35;margin-bottom:5px}#info .tag{font-size:8px;padding:3px 6px}
+      .legend{top:76px;left:9px;max-width:72vw;gap:4px}.legend span{font-size:8px;padding:5px 7px}
+      .bottom{left:9px;right:9px;bottom:8px;gap:5px}.hint{font-size:9px;padding:6px 9px}.stage{flex-basis:103px;padding:8px}.stage span{font-size:9px}
+      .footnote{display:none}
+    }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <div id="loading"><div class="box"><strong>Loading interactive treatment plant…</strong><span>This 3D model uses Three.js from a public CDN. Keep an internet connection enabled while opening it.</span></div></div>
+  <canvas id="scene" aria-label="Interactive 3D textile wastewater treatment plant"></canvas>
+  <div class="topbar">
+    <div class="brand"><div class="eyebrow">Interactive 3D process model</div><h1>Textile Wastewater Treatment Plant</h1><p>Collection → screening → electrocoagulation → separation → filtration</p></div>
+    <div class="controls">
+      <button id="prevBtn">← Previous</button>
+      <button id="nextBtn" class="primary">Next process →</button>
+      <button id="flowBtn">Ⅱ Pause animation</button>
+      <button id="labelsBtn">Labels: ON</button>
+      <button id="resetBtn">Wide view</button>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:#6b2c9e"></i>Raw dye water</span>
+    <span><i class="dot" style="background:#9d8abe"></i>After EC / floc</span>
+    <span><i class="dot" style="background:#67cbd1"></i>Filtered water</span>
+  </div>
+  <section id="info">
+    <div class="num" id="infoNum">PROCESS OVERVIEW</div>
+    <h2 id="infoTitle">Follow the treatment line</h2>
+    <p id="infoText">Press “Next process” to move the dye water through the treatment line. Each stage opens in a focused, full-screen view.</p>
+    <span class="tag" id="infoTag">LINEAR PROCESS VIEW · STEP-BY-STEP</span>
+  </section>
+  <div class="footnote">Illustrative process model: the colour change is visual only. Actual removal depends on wastewater tests, electrode choice, pH and operating conditions. EC does not remove dissolved salts such as NaCl / Na₂SO₄.</div>
+  <div class="bottom">
+    <div class="hint">Use Next process to advance the water • Wide view returns to the complete treatment line</div>
+    <div class="stagebar" id="stagebar"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const canvas=document.querySelector('#scene');
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color(0xdff3ff);
+    scene.fog=new THREE.Fog(0xdff3ff,48,95);
+    const camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.1,180);
+    camera.position.set(0,23,52);
+    if(innerWidth<760) camera.position.set(0,31,66);
+    const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.12;
+
+    const controls=new OrbitControls(camera,renderer.domElement);
+    controls.target.set(0,1.05,0);
+    controls.enableDamping=true;
+    controls.dampingFactor=.065;
+    controls.enablePan=false;
+    controls.enableZoom=false;
+    controls.enableRotate=false;
+    controls.autoRotate=false;
+    controls.minDistance=18;
+    controls.maxDistance=65;
+    controls.maxPolarAngle=Math.PI*.49;
+    controls.minPolarAngle=.18;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xbde7f4,0x263443,2.0));
+    const key=new THREE.DirectionalLight(0xfff1d8,3.1);key.position.set(-10,22,16);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-30;key.shadow.camera.right=30;key.shadow.camera.top=24;key.shadow.camera.bottom=-22;scene.add(key);
+    const rim=new THREE.DirectionalLight(0x50c6d4,1.45);rim.position.set(15,10,-16);scene.add(rim);
+    const fill=new THREE.PointLight(0x4781aa,65,55);fill.position.set(0,8,12);scene.add(fill);
+
+    const mats={
+      floor:new THREE.MeshStandardMaterial({color:0xd8e4e9,roughness:.92,metalness:.02}),
+      concrete:new THREE.MeshStandardMaterial({color:0xcbd8de,roughness:.8}),
+      steel:new THREE.MeshStandardMaterial({color:0xb9c8d0,metalness:.72,roughness:.27}),
+      darkSteel:new THREE.MeshStandardMaterial({color:0x526d7d,metalness:.62,roughness:.36}),
+      glass:new THREE.MeshPhysicalMaterial({color:0x8bd9f0,transparent:true,opacity:.32,roughness:.12,metalness:.05,transmission:.12,depthWrite:false}),
+      raw:new THREE.MeshPhysicalMaterial({color:0xc21878,transparent:true,opacity:.88,roughness:.2,metalness:.03}),
+      screened:new THREE.MeshPhysicalMaterial({color:0xb34b9b,transparent:true,opacity:.88,roughness:.2}),
+      equalized:new THREE.MeshPhysicalMaterial({color:0x8e65c7,transparent:true,opacity:.87,roughness:.2}),
+      ec:new THREE.MeshPhysicalMaterial({color:0xb9a4d9,transparent:true,opacity:.88,roughness:.22}),
+      floc:new THREE.MeshPhysicalMaterial({color:0xc4b4d8,transparent:true,opacity:.88,roughness:.24}),
+      settle:new THREE.MeshPhysicalMaterial({color:0xb9d6e8,transparent:true,opacity:.82,roughness:.22}),
+      clear:new THREE.MeshPhysicalMaterial({color:0x38c9e8,transparent:true,opacity:.48,roughness:.12,metalness:.02}),
+      pipe:new THREE.MeshStandardMaterial({color:0x4c8196,metalness:.78,roughness:.28}),
+      fluidLine:new THREE.MeshBasicMaterial({color:0xc21878,transparent:true,opacity:.85}),
+      white:new THREE.MeshStandardMaterial({color:0xe8f2f5,roughness:.38}),
+      black:new THREE.MeshStandardMaterial({color:0x172b38,metalness:.48,roughness:.42})
+    };
+
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,70),mats.floor);ground.rotation.x=-Math.PI/2;ground.position.y=-.22;ground.receiveShadow=true;scene.add(ground);
+    const platform=new THREE.Mesh(new THREE.BoxGeometry(33,.42,9),new THREE.MeshStandardMaterial({color:0xa9c2cf,roughness:.82,metalness:.25}));platform.position.set(0,-.02,0);platform.receiveShadow=true;platform.castShadow=true;scene.add(platform);
+    const edgeMat=new THREE.MeshStandardMaterial({color:0x08a6c7,metalness:.5,roughness:.35,emissive:0x073b3b});
+    for(const z of [-4.48,4.48]){const e=new THREE.Mesh(new THREE.BoxGeometry(33,.07,.08),edgeMat);e.position.set(0,.23,z);scene.add(e)}
+    const grid=new THREE.GridHelper(90,45,0x91b8c9,0xb8d0dc);grid.position.y=-.205;grid.material.transparent=true;grid.material.opacity=.23;scene.add(grid);
+
+    const animated=[];const flowObjects=[];const labelSprites=[];const stageGroups=[];
+    function addBox(parent,w,h,d,material,x,y,z,opts={}){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=opts.cast!==false;m.receiveShadow=true;parent.add(m);return m}
+    function addCylinder(parent,rTop,rBottom,h,material,x,y,z,segments=32){const m=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBottom,h,segments),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+    function rodBetween(parent,a,b,r,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=new THREE.Vector3().subVectors(B,A);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),10),material);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;parent.add(m);return m}
+    function makeLabel(text,x,y,z,w=3.1){const c=document.createElement('canvas');c.width=700;c.height=190;const ctx=c.getContext('2d');ctx.clearRect(0,0,700,190);ctx.fillStyle='rgba(255,255,255,.97)';roundRect(ctx,8,8,684,174,25);ctx.fill();ctx.strokeStyle='rgba(0,145,178,.9)';ctx.lineWidth=5;roundRect(ctx,8,8,684,174,25);ctx.stroke();ctx.fillStyle='#007e9e';ctx.font='800 25px Arial';ctx.fillText(text.split('\n')[0],34,52);ctx.fillStyle='#17384b';ctx.font='700 42px Arial';const lines=text.split('\n').slice(1);lines.forEach((line,i)=>ctx.fillText(line,34,105+i*48));const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sp.position.set(x,y,z);sp.scale.set(w,w*.27,1);sp.userData.isLabel=true;scene.add(sp);labelSprites.push(sp);return sp}
+    function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+    function makeRectTank(group,{x,w,d,h,water,level=.58,material=mats.raw,glass=true}){
+      const z=0,y0=.34;addBox(group,w+.24,.28,d+.24,mats.darkSteel,x,y0-.16,0);
+      // Side walls intentionally separated so the process fluid and internals remain visible.
+      const wallMat=glass?mats.glass:mats.concrete;
+      addBox(group,w,.13,d, mats.steel,x,y0+h,0);
+      addBox(group,.12,h,d,wallMat,x-w/2,y0+h/2,0);addBox(group,.12,h,d,wallMat,x+w/2,y0+h/2,0);
+      addBox(group,w,h,.12,wallMat,x,y0+h/2,-d/2);addBox(group,w,h,.12,wallMat,x,y0+h/2,d/2);
+      const fillH=(h-.25)*level;const liquid=addBox(group,w-.28,fillH,d-.28,material,x,y0+.06+fillH/2,0,{cast:false});liquid.material=material;
+      // subtle top surface
+      const top=new THREE.Mesh(new THREE.PlaneGeometry(w-.3,d-.3),material);top.rotation.x=-Math.PI/2;top.position.set(x,y0+.06+fillH,0);group.add(top);
+      for(const xx of [x-w/2,x+w/2])for(const zz of [-d/2,d/2])addBox(group,.12,h+.16,.12,mats.steel,xx,y0+h/2,zz);
+      for(const zz of [-d/2,d/2])addBox(group,w+.06,.1,.1,mats.steel,x,y0+h,zz);
+      return {liquid,top,x,y0,fillH,w,d,h};
+    }
+    // Distinct industrial vessels: vertical storage tank, open screening channel and circular equalization basin.
+    function makeVerticalTank(group,x,{radius=1.35,height=2.6,material=mats.raw,level=.68,color=0x168bb4,roof=true}={}){
+      const y0=.36;
+      addCylinder(group,radius+.10,radius+.10,.24,mats.darkSteel,x,y0-.12,0,48);
+      const shell=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,48,1,true),mats.glass);shell.position.set(x,y0+height/2,0);group.add(shell);
+      const liquid=addCylinder(group,radius-.12,radius-.12,(height-.22)*level,material,x,y0+.05+(height-.22)*level/2,0,48);
+      addCylinder(group,radius+.08,radius+.08,.16,mats.steel,x,y0+height,0,48);
+      addCylinder(group,radius+.04,radius+.04,.12,mats.steel,x,y0,0,48);
+      if(roof){const cap=new THREE.Mesh(new THREE.ConeGeometry(radius, .48,48),new THREE.MeshStandardMaterial({color:color,metalness:.45,roughness:.38}));cap.position.set(x,y0+height+.30,0);group.add(cap);}
+      for(let i=0;i<4;i++){const a=i*Math.PI/2;const leg=addCylinder(group,.075,.095,.72,mats.darkSteel,x+Math.cos(a)*(radius*.72),.0,Math.sin(a)*(radius*.72),12);}
+      return {liquid};
+    }
+    function makeScreenChannel(group,x){
+      const y=.34,w=2.55,d=2.2,h=1.55;
+      addBox(group,w+.25,.22,d+.22,mats.darkSteel,x,y-.12,0);
+      const wall=new THREE.MeshStandardMaterial({color:0xf0a43a,metalness:.35,roughness:.45});
+      addBox(group,.16,h,d,wall,x-w/2,y+h/2,0);addBox(group,.16,h,d,wall,x+w/2,y+h/2,0);
+      addBox(group,w,h,.16,wall,x,y+h/2,-d/2);
+      addBox(group,w-.30,.66,d-.30,mats.screened,x,y+.36,0,{cast:false});
+      addBox(group,w+.10,.12,.12,mats.steel,x,y+h,0);
+      // Inlet/outlet flanged channel connections
+      addCylinder(group,.15,.15,.75,mats.pipe,x-w/2-.38,y+.62,0,24).rotation.z=Math.PI/2;
+      addCylinder(group,.15,.15,.75,mats.pipe,x+w/2+.38,y+.48,0,24).rotation.z=Math.PI/2;
+    }
+    function makeCircularBasin(group,x,{radius=1.38,height=2.35,material=mats.equalized}={}){
+      const y=.34;addCylinder(group,radius+.12,radius+.12,.24,mats.darkSteel,x,y-.12,0,48);
+      const shell=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,48,1,true),mats.glass);shell.position.set(x,y+height/2,0);group.add(shell);
+      addCylinder(group,radius-.10,radius-.10,(height-.25)*.64,material,x,y+.05+(height-.25)*.32,0,48);
+      addCylinder(group,radius+.10,radius+.10,.14,mats.steel,x,y+height,0,48);
+      for(let i=0;i<4;i++){const a=i*Math.PI/2;addBox(group,.13,.52,.13,mats.darkSteel,x+Math.cos(a)*(radius+.04),.58,Math.sin(a)*(radius+.04));}
+    }
+    function makeMixer(group,x,z,yTop,bladeY,scale=1){
+      const pivot=new THREE.Group();pivot.position.set(x,yTop,z);group.add(pivot);
+      const shaft=addCylinder(pivot,.055,.055,yTop-bladeY,mats.steel,0,-(yTop-bladeY)/2,0,16);
+      const bladeGroup=new THREE.Group();bladeGroup.position.set(0,-(yTop-bladeY)+.12,0);pivot.add(bladeGroup);
+      addBox(bladeGroup,1.15*scale,.12*scale,.13*scale,mats.steel,0,0,0);
+      addBox(bladeGroup,.13*scale,.12*scale,1.0*scale,mats.steel,0,0,0);
+      animated.push({type:'rotate',obj:bladeGroup,speed:.85});
+      return pivot;
+    }
+    function makeRectStage(x,name,desc,tag){const g=new THREE.Group();scene.add(g);stageGroups.push(g);return g}
+
+    const stages=[
+      {n:'01',title:'Wastewater collection',short:'Raw water collection',desc:'Incoming textile dye-house effluent is collected in a holding tank. The strong purple colour represents illustrative raw dye wastewater.',tag:'RAW EFFLUENT · HOLDING TANK'},
+      {n:'02',title:'Preliminary screening',short:'Preliminary screening',desc:'A coarse bar screen intercepts cloth fibres, lint, threads and larger debris before the water enters the treatment train.',tag:'FIBRES · LINT · LARGE SOLIDS'},
+      {n:'03',title:'Equalization tank',short:'Flow equalization',desc:'The tank blends incoming batches to smooth out flow and wastewater-strength variations. A slow mixer keeps the contents more uniform.',tag:'BUFFERING · MIXING'},
+      {n:'04',title:'Electrocoagulation',short:'Electrocoagulation (EC)',desc:'A DC power supply passes current through sacrificial iron or aluminium plates. Metal hydroxide species destabilize and capture many dyes, colloids and suspended pollutants. EC does not substantially remove dissolved NaCl / Na₂SO₄.',tag:'SACRIFICIAL Fe / Al ELECTRODES'},
+      {n:'05',title:'Flocculation',short:'Flocculation',desc:'Gentle mixing encourages destabilized particles to collide and form larger, stronger flocs. A polymer aid may be used only when jar tests show it is beneficial.',tag:'GENTLE MIXING · FLOC GROWTH'},
+      {n:'06',title:'Settling / clarification',short:'Settling & clarification',desc:'The heavier flocs settle to the sludge hopper while clarified water is drawn from the upper zone. Collected sludge is sent to a separate dewatering step.',tag:'SLUDGE SEPARATION'},
+      {n:'07',title:'Filtration',short:'Pressure filtration',desc:'A media filter polishes the clarified water by capturing remaining fine suspended particles. Media may include gravel, sand and activated carbon, selected after testing.',tag:'GRAVEL · SAND · CARBON MEDIA'},
+      {n:'08',title:'Treated-water collection',short:'Treated-water tank',desc:'Filtered water is collected for sampling and the next treatment step or reuse assessment. The final quality must be verified by pH, colour, TSS, COD and TDS tests.',tag:'COLLECT · SAMPLE · TEST'}
+    ];
+    const stagebar=document.querySelector('#stagebar');
+    stages.forEach((s,i)=>{const b=document.createElement('button');b.className='stage'+(i===0?' active':'');b.innerHTML=`<small>STAGE ${s.n}</small><span>${s.short}</span>`;b.addEventListener('click',()=>setProcessState(i));stagebar.appendChild(b)});
+    let activeStage=0;
+    function selectStage(i){activeStage=i;document.querySelectorAll('.stage').forEach((b,j)=>b.classList.toggle('active',j===i));const s=stages[i];document.querySelector('#infoNum').textContent=`STAGE ${s.n} / 08`;document.querySelector('#infoTitle').textContent=s.title;document.querySelector('#infoText').textContent=s.desc;document.querySelector('#infoTag').textContent=s.tag;}
+
+    // Stage 01 — raw wastewater collection tank
+    const collection=makeRectStage(-13.4,'collection');
+    makeVerticalTank(collection,-13.4,{radius:1.34,height:2.65,material:mats.raw,level:.70,color:0xd52c83,roof:true});
+    // inlet pipe stub and a floating raw-water ripple
+    addCylinder(collection,.12,.12,.55,mats.pipe,-14.95,1.75,0,20).rotation.z=Math.PI/2;
+    for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.34+i*.2,.018,6,48),new THREE.MeshBasicMaterial({color:0xc18be0,transparent:true,opacity:.24-i*.05}));ring.rotation.x=-Math.PI/2;ring.position.set(-13.4,1.92+i*.002,.15);collection.add(ring);animated.push({type:'pulse',obj:ring,speed:1.2,base:1})}
+    makeLabel('01\nRAW WATER COLLECTION',-13.4,3.75,0,3.7);
+
+    // Stage 02 — screening channel and inclined bar screen
+    const screening=makeRectStage(-9.55,'screening');
+    makeScreenChannel(screening,-9.55);
+    const grate=new THREE.Group();grate.position.set(-9.55,1.12,.03);grate.rotation.z=-.22;screening.add(grate);
+    for(let i=-5;i<=5;i++){rodBetween(grate,[i*.16,-.18,-.76],[i*.16,.95,.76],.035,mats.steel)}
+    rodBetween(grate,[-.92,-.18,-.76],[.92,-.18,-.76],.055,mats.darkSteel);rodBetween(grate,[-.92,.95,.76],[.92,.95,.76],.055,mats.darkSteel);
+    // lint caught on the rack
+    for(let i=0;i<8;i++){const lint=addBox(screening,.035,.22,.045,mats.white,-10.18+(i%4)*.22,1.42+Math.random()*.2,.3+(i%2)*.13);lint.rotation.z=.25}
+    makeLabel('02\nPRELIMINARY SCREENING',-9.55,3.45,0,3.8);
+
+    // Stage 03 — equalization tank
+    const equal=makeRectStage(-5.85,'equalization');
+    makeCircularBasin(equal,-5.85,{radius:1.34,height:2.35,material:mats.equalized});
+    makeMixer(equal,-5.85,-.08,3.03,1.2,.9);
+    makeLabel('03\nEQUALIZATION TANK',-5.85,3.8,0,3.5);
+
+    // Stage 04 — EC reactor with visible electrode plates and aeration bubbles
+    const ecg=makeRectStage(-1.85,'electrocoagulation');
+    makeRectTank(ecg,{x:-1.85,w:3.1,d:2.55,h:2.7,material:mats.ec,level:.58});
+    // electrode busbars
+    addBox(ecg,2.2,.12,.28,mats.darkSteel,-1.85,3.12,-.53);
+    for(let i=0;i<6;i++){
+      const x=-2.72+i*.35;const plate=addBox(ecg,.10,1.68,.92,i%2===0?new THREE.MeshStandardMaterial({color:0xa8b7c0,metalness:.86,roughness:.25}):new THREE.MeshStandardMaterial({color:0x667b89,metalness:.75,roughness:.3}),x,1.78,-.05);
+      plate.userData.electrode=true;
+      const lug=addBox(ecg,.09,.32,.12,mats.steel,x,2.75,-.05);
+      addBox(ecg,.12,.08,.12,edgeMat,x,3.13,-.53);
+    }
+    // DC supply cabinet, cables and status lights
+    addBox(ecg,.88,1.1,.7,mats.darkSteel,-3.75,1.0,-.1);
+    addBox(ecg,.64,.68,.035,mats.black,-3.75,1.08,.27);
+    addBox(ecg,.35,.07,.035,edgeMat,-3.75,1.35,.295);
+    addCylinder(ecg,.055,.055,.32,new THREE.MeshStandardMaterial({color:0xdb5353,metalness:.5}),-3.93,1.73,-.08,12);
+    addCylinder(ecg,.055,.055,.32,new THREE.MeshStandardMaterial({color:0x222b34,metalness:.5}),-3.57,1.73,-.08,12);
+    // bubbles rise continuously through EC water
+    for(let i=0;i<24;i++){
+      const bubble=new THREE.Mesh(new THREE.SphereGeometry(.035+(i%3)*.012,10,8),new THREE.MeshBasicMaterial({color:0xe1f7ff,transparent:true,opacity:.62}));
+      bubble.position.set(-3.05+(i%6)*.47,.55+(i%8)*.22,-.72+(i%3)*.55);ecg.add(bubble);animated.push({type:'rise',obj:bubble,minY:.55,maxY:2.55,speed:.45+(i%5)*.12,offset:i*.29});
+    }
+    makeLabel('04\nELECTROCOAGULATION',-1.85,4.25,0,3.9);
+
+    // Stage 05 — flocculation basin with rotating paddles and visible flocs
+    const flocg=makeRectStage(2.25,'flocculation');
+    makeCircularBasin(flocg,2.25,{radius:1.42,height:2.45,material:mats.floc});
+    makeMixer(flocg,2.25,0,3.15,1.55,1.15);
+    const flocMat=new THREE.MeshStandardMaterial({color:0xe2d5ec,roughness:.85});
+    for(let i=0;i<24;i++){
+      const f=new THREE.Mesh(new THREE.DodecahedronGeometry(.055+(i%3)*.018,0),flocMat);
+      f.position.set(1.25+(i%6)*.38,.85+(i%4)*.36,-.83+(i%3)*.72);flocg.add(f);animated.push({type:'sway',obj:f,baseY:f.position.y,phase:i*.7,speed:.7+(i%4)*.1});
+    }
+    makeLabel('05\nFLOCCULATION',2.25,3.95,0,3.2);
+
+    // Stage 06 — circular clarifier with conical sludge hopper
+    const settle=makeRectStage(6.35,'settling');
+    addCylinder(settle,1.48,1.48,.26,mats.darkSteel,6.35,.32,0,48);
+    const clarifierShell=new THREE.Mesh(new THREE.CylinderGeometry(1.42,1.42,1.9,48,1,true),mats.glass);clarifierShell.position.set(6.35,1.34,0);clarifierShell.castShadow=true;settle.add(clarifierShell);
+    const clarWater=addCylinder(settle,1.33,1.33,1.22,mats.settle,6.35,1.38,0,48);
+    const cone= new THREE.Mesh(new THREE.ConeGeometry(1.05,.95,48),new THREE.MeshStandardMaterial({color:0x536a79,metalness:.42,roughness:.56,side:THREE.DoubleSide}));cone.rotation.x=Math.PI;cone.position.set(6.35,.54,0);settle.add(cone);
+    const sludge=addCylinder(settle,.12,.72,.38,new THREE.MeshStandardMaterial({color:0x43394a,roughness:1}),6.35,.43,0,36);
+    addCylinder(settle,1.5,1.5,.12,mats.steel,6.35,2.31,0,48);
+    const bridge=addBox(settle,2.75,.1,.13,mats.steel,6.35,2.48,0);
+    addCylinder(settle,.13,.13,.5,mats.steel,6.35,2.62,0,20);
+    // moving settling floc particles, mostly moving downwards
+    for(let i=0;i<24;i++){
+      const p=new THREE.Mesh(new THREE.DodecahedronGeometry(.045+(i%3)*.02,0),new THREE.MeshStandardMaterial({color:0xb6a9bd,roughness:.8}));
+      const a=(i/24)*Math.PI*2,r=.25+(i%5)*.19;p.position.set(6.35+Math.cos(a)*r,1.15+(i%6)*.17,Math.sin(a)*r);settle.add(p);animated.push({type:'sink',obj:p,baseY:p.position.y,offset:i*.17,speed:.18+(i%5)*.05});
+    }
+    makeLabel('06\nSETTLING / CLARIFIER',6.35,3.55,0,3.65);
+
+    // Stage 07 — pressure media filter, transparent shell with cutaway media layers
+    const filter=makeRectStage(10.35,'filtration');
+    addCylinder(filter,1.0,1.0,3.0,mats.glass,10.35,1.95,0,40);
+    addCylinder(filter,1.06,1.06,.18,mats.steel,10.35,.44,0,40);
+    addCylinder(filter,1.06,1.06,.18,mats.steel,10.35,3.45,0,40);
+    addCylinder(filter,.98,.98,.35,new THREE.MeshStandardMaterial({color:0x9fc6d2,roughness:.35,transparent:true,opacity:.5}),10.35,3.2,0,40);
+    // exposed internal cutaway layers, front half arcs represented by broad visible bands
+    const layerData=[{y:1.0,h:.34,c:0x697785},{y:1.43,h:.52,c:0xd4c49a},{y:2.05,h:.48,c:0x343d42},{y:2.62,h:.36,c:0x86b9c0}];
+    layerData.forEach((L)=>{const band=addCylinder(filter,.88,.88,L.h,new THREE.MeshStandardMaterial({color:L.c,roughness:.9}),10.35,L.y,0,40);});
+    // cutaway front window makes the different media layers visible
+    const window=new THREE.Mesh(new THREE.BoxGeometry(1.12,2.2,.08),new THREE.MeshPhysicalMaterial({color:0x9edce3,transparent:true,opacity:.17,roughness:.1,depthWrite:false}));window.position.set(10.35,1.95,.91);filter.add(window);
+    addCylinder(filter,.16,.16,.85,mats.pipe,9.2,2.95,0,20).rotation.z=Math.PI/2;
+    addCylinder(filter,.16,.16,.85,mats.pipe,11.5,1.15,0,20).rotation.z=Math.PI/2;
+    makeLabel('07\nMEDIA FILTRATION',10.35,4.25,0,3.2);
+
+    // Stage 08 — treated-water collection
+    const finalg=makeRectStage(14.45,'treated-water');
+    makeVerticalTank(finalg,14.45,{radius:1.30,height:2.55,material:mats.clear,level:.70,color:0x18a9c9,roof:false});
+    // clean water sparkle points
+    for(let i=0;i<12;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.026,8,6),new THREE.MeshBasicMaterial({color:0xc8ffff,transparent:true,opacity:.8}));s.position.set(13.45+(i%4)*.65,1.88+(i%3)*.05,-.75+(i%3)*.7);finalg.add(s);animated.push({type:'spark',obj:s,phase:i*.65,speed:1+i%3})}
+    makeLabel('08\nTREATED WATER',14.45,3.85,0,3.1);
+
+    // Pipes between each process unit. Outer metallic pipe + inner tinted process-water stream.
+    const pipeCurves=[];
+    const pipeStreams=[];
+    const fluidColors=[0xc21878,0xb34b9b,0x8e65c7,0xb9a4d9,0xc4b4d8,0x75b9d5,0x18b8d5];
+    const pipeEnds=[[-12.0,-10.72],[-8.38,-7.15],[-4.56,-3.4],[-.30,.78],[3.65,4.8],[7.83,9.25],[11.45,13.08]];
+    pipeEnds.forEach((ends,i)=>{
+      const sx=ends[0],ex=ends[1];
+      const curve=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx,1.62,1.27),new THREE.Vector3(sx+.12,2.02,2.12),new THREE.Vector3((sx+ex)/2,2.02,2.34),new THREE.Vector3(ex-.12,2.02,2.12),new THREE.Vector3(ex,1.55,1.23)
+      ]);
+      pipeCurves.push(curve);
+      const outer=new THREE.Mesh(new THREE.TubeGeometry(curve,64,.135,10,false),mats.pipe);outer.castShadow=true;scene.add(outer);
+      const inner=new THREE.Mesh(new THREE.TubeGeometry(curve,64,.068,8,false),new THREE.MeshBasicMaterial({color:fluidColors[i],transparent:true,opacity:.92}));inner.visible=false;scene.add(inner);pipeStreams.push(inner);
+      // connectors, flanges, bolts
+      [0,1].forEach((end)=>{const x=end?ex:sx;const flange=addCylinder(scene,.23,.23,.12,mats.steel,x,1.62,1.27,24);flange.rotation.z=Math.PI/2;});
+      for(let j=0;j<5;j++){
+        const bead=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),new THREE.MeshBasicMaterial({color:fluidColors[i],transparent:true,opacity:.98}));scene.add(bead);flowObjects.push({obj:bead,curve,pipeIndex:i,offset:j/5,speed:.16+(i%3)*.012});
+      }
+    });
+
+    // Process-direction arrows hovering over the pipe manifold
+    for(let i=0;i<7;i++){
+      const x=(pipeEnds[i][0]+pipeEnds[i][1])/2;
+      const arrow=new THREE.Group();arrow.position.set(x,2.35,2.37);scene.add(arrow);
+      const shaft=addBox(arrow,.55,.035,.035,edgeMat,0,0,0);shaft.position.x=0;
+      const cone=new THREE.Mesh(new THREE.ConeGeometry(.12,.25,12),edgeMat);cone.rotation.z=-Math.PI/2;cone.position.set(.37,0,0);arrow.add(cone);
+    }
+
+    // Floor labels / pipe-supports make the plant read as a real process skid.
+    for(let x=-14;x<=15;x+=2){const foot=addBox(scene,.13,.38,.13,mats.darkSteel,x,.4,2.34);}
+    const titleBoard=addBox(scene,4.1,.55,.16,mats.darkSteel,0,.62,-3.72);
+    makeLabel('PROCESS FLOW\nTEXTILE EFFLUENT TREATMENT',0,1.55,-3.75,4.2);
+
+    // Add small motor / gear boxes above mixer shafts
+    function motor(g,x,y,z){addBox(g,.54,.34,.48,mats.darkSteel,x,y,z);addCylinder(g,.1,.1,.35,mats.steel,x,y-.32,z,16)}
+    motor(equal,-5.85,3.18,-.08);motor(flocg,2.25,3.26,0);
+
+    // Step-by-step demonstration: only the collection tank contains water at startup.
+    const liquidMaterials=new Set([mats.raw,mats.screened,mats.equalized,mats.ec,mats.floc,mats.settle,mats.clear]);
+    function setProcessState(index){
+      activeStage=Math.max(0,Math.min(stages.length-1,index));
+      // Reveal process liquid only after the user advances to that stage.
+      stageGroups.forEach((g,i)=>g.traverse(o=>{
+        if(o.isMesh && liquidMaterials.has(o.material)) o.visible=(i<=activeStage);
+      }));
+      // Flow beads only travel as far as the current process stage.
+      pipeStreams.forEach((stream,i)=>{stream.visible=i<activeStage;});
+      flowObjects.forEach(f=>{f.obj.visible=f.pipeIndex<activeStage;});
+      document.querySelectorAll('.stage').forEach((b,j)=>b.classList.toggle('active',j===activeStage));
+      const st=stages[activeStage];
+      document.querySelector('#infoNum').textContent=`STAGE ${st.n} / 08`;
+      document.querySelector('#infoTitle').textContent=st.title;
+      document.querySelector('#infoText').textContent=st.desc;
+      document.querySelector('#infoTag').textContent=st.tag;
+      document.querySelector('#prevBtn').disabled=activeStage===0;
+      document.querySelector('#nextBtn').textContent=activeStage===stages.length-1?'Restart process ↻':'Next process →';
+      focusStage(activeStage);
+    }
+    const stageX=[-13.4,-9.55,-5.85,-1.85,2.25,6.35,10.35,14.45];
+    function focusStage(i){
+      const x=stageX[i];
+      // Fixed, wide landscape camera: no orbit/360 control. Focus each vessel in a cinematic close-up.
+      camera.position.set(x, i===3?8.5:7.5, i===3?17:16);
+      controls.target.set(x,1.55,0);
+      controls.update();
+    }
+    document.querySelector('#nextBtn').addEventListener('click',()=>setProcessState(activeStage===7?0:activeStage+1));
+    document.querySelector('#prevBtn').addEventListener('click',()=>setProcessState(activeStage-1));
+
+    let running=true,labelsVisible=true;
+    document.querySelector('#flowBtn').addEventListener('click',()=>{running=!running;document.querySelector('#flowBtn').textContent=running?'Ⅱ Pause flow':'▶ Resume flow'});
+    document.querySelector('#labelsBtn').addEventListener('click',()=>{labelsVisible=!labelsVisible;labelSprites.forEach(s=>s.visible=labelsVisible);document.querySelector('#labelsBtn').textContent=`Labels: ${labelsVisible?'ON':'OFF'}`});
+    document.querySelector('#resetBtn').addEventListener('click',()=>{camera.position.set(0,23,52);if(innerWidth<760)camera.position.set(0,31,66);controls.target.set(0,1.05,0);controls.update()});
+
+    // Keep the 360-degree interaction manual: OrbitControls autoRotate remains false.
+    const clock=new THREE.Clock();
+    function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const t=clock.elapsedTime;
+      if(running){
+        flowObjects.forEach(f=>{f.offset=(f.offset+dt*f.speed)%1;const p=f.curve.getPointAt(f.offset);f.obj.position.copy(p)});
+        animated.forEach(a=>{
+          if(a.type==='rotate')a.obj.rotation.y+=dt*a.speed;
+          if(a.type==='rise'){a.obj.position.y=a.minY+((t*a.speed+a.offset)%(a.maxY-a.minY));a.obj.material.opacity=.42+.2*Math.sin(t*3+a.offset)}
+          if(a.type==='sink'){const span=1.1;a.obj.position.y=.62+((a.baseY-.62-((t*a.speed+a.offset)%span)+span)%span);}
+          if(a.type==='sway'){a.obj.position.y=a.baseY+.055*Math.sin(t*a.speed+a.phase);a.obj.rotation.x=.3*Math.sin(t*.7+a.phase);}
+          if(a.type==='pulse'){const s=1+.08*Math.sin(t*a.speed);a.obj.scale.set(s,s,1)}
+          if(a.type==='spark'){a.obj.material.opacity=.4+.45*(.5+.5*Math.sin(t*a.speed+a.phase));a.obj.position.y=1.85+.06*Math.sin(t*a.speed+a.phase)}
+        });
+      }
+      controls.update();renderer.render(scene,camera);
+    }
+    animate();
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
+    setProcessState(0);
+    document.querySelector('#loading').style.display='none';
+
+    // Graceful WebGL fallback message.
+    if(!renderer.capabilities.isWebGL2){console.warn('WebGL2 is unavailable; browser may use a fallback renderer.');}
+  </script>
+</body>
+</html>
